@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id);
-const base='https://raw.githubusercontent.com/luwislaurent/walkneverfinished/main/';
+const base='../';
 const imageURL=path=>base+path.split('/').map(encodeURIComponent).join('/');
 const byMinute=new Map();
 for(const p of PHOTO_ARCHIVE){if(!byMinute.has(p.time))byMinute.set(p.time,[]);byMinute.get(p.time).push(p);}
