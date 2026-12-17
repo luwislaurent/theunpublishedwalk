@@ -132,7 +132,7 @@ class EditionThreeController {
       const src = `${this.encodePath(candidates[i++])}?v=${Date.now()}`;
       const img = new Image();
       img.onload = () => {
-        this.ghentMapCard.innerHTML = `<img src="${src}" alt="Walk in Gent">`;
+        this.ghentMapCard.innerHTML = `<img src="${src}" alt="Walk in Ghent">`;
       };
       img.onerror = tryNext;
       img.src = src;
@@ -150,7 +150,7 @@ class EditionThreeController {
       btn.type = 'button';
       btn.id = 'ed3AudioUnlockBtn';
       btn.className = 'ed3-audio-unlock-btn ed3-hidden';
-      btn.textContent = 'KLIK VOOR AUDIO OP LAPTOP';
+      btn.textContent = 'CLICK TO ENABLE AUDIO';
       cluster.appendChild(btn);
     }
     this.audioUnlockBtn = btn;
@@ -628,7 +628,7 @@ class EditionThreeController {
 
     this.sortBtn.addEventListener('click', () => {
       this.sortMode = (this.sortMode + 1) % 3;
-      this.sortBtn.textContent = ['SORT', 'A–Z', 'DUUR'][this.sortMode];
+      this.sortBtn.textContent = ['SORT', 'A–Z', 'DURATION'][this.sortMode];
       this.renderPhoneTracklist();
     });
 
@@ -967,7 +967,7 @@ class EditionThreeController {
       slide.className = 'ed3-slide';
       const img = document.createElement('img');
       img.src = photoUrl;
-      img.alt = `${track.title} — foto ${idx + 1}`;
+      img.alt = `${track.title} — photo ${idx + 1}`;
       img.onerror = () => {
         const fb = encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="#181818"/><text x="300" y="400" fill="#fff" font-family="Helvetica,sans-serif" font-size="20" text-anchor="middle">#${track.number} · FOTO 0${idx + 1}</text></svg>`);
         img.src = `data:image/svg+xml;utf8,${fb}`;
@@ -1228,19 +1228,19 @@ class EditionThreeController {
   updateQrHintForUrl(urlStr) {
     if (urlStr.startsWith('file://')) {
       this.qrHint.classList.add('is-warning');
-      this.qrHint.textContent = 'LET OP: file:// werkt niet op je gsm. Gebruik je live GitHub Pages URL.';
+      this.qrHint.textContent = 'NOTE: file:// does not work on your phone. Use your live GitHub Pages URL.';
     } else if (urlStr.includes('127.0.0.1') || urlStr.includes('localhost')) {
       this.qrHint.classList.add('is-warning');
-      this.qrHint.textContent = 'LET OP: 127.0.0.1 / localhost werkt niet op je gsm. Vervang door je wifi-IP of live GitHub Pages URL.';
+      this.qrHint.textContent = 'NOTE: 127.0.0.1 / localhost does not work on your phone. Use your Wi-Fi IP or live GitHub Pages URL.';
     } else {
       this.qrHint.classList.remove('is-warning');
-      this.qrHint.textContent = 'Scan deze QR-code met de camera van je gsm: hij opent meteen de Phone View. Audio speelt op de computer.';
+      this.qrHint.textContent = 'Scan this QR code with your phone camera to open Phone View directly. Audio plays on the computer.';
     }
   }
 
   updateQrModalContent() {
     const url = this.buildPhoneConnectUrl();
-    this.qrRoomLabel.textContent = `SESSIE CODE: ${this.roomId}`;
+    this.qrRoomLabel.textContent = `SESSION CODE: ${this.roomId}`;
     this.qrUrlInput.value = url;
     this.qrSvgContainer.innerHTML = PureQRGenerator.generateSVG(url);
     this.updateQrHintForUrl(url);
