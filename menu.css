@@ -98,3 +98,17 @@
 #preview-eight-time .segment-on{stroke-opacity:1;fill:#fff;fill-opacity:1}
 #preview-eight-time .segment-off{stroke-opacity:.2;fill:#fff;fill-opacity:.1}
 #preview-eight-time.is-flickering .segment-on{opacity:.5}
+
+/* FINALWALK: mobile menu only. Landing and desktop are unchanged. */
+@media (max-width: 768px) {
+  .menu-overlay { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) auto; }
+  .menu-left { height: 100%; min-height: 0; border: 0; padding: 0; container-type: size; }
+  .menu-stack-title { font-size: min(16vw, 19cqh); margin: 0; line-height: .83; }
+  .menu-walker-layer { display: none; }
+  .menu-right { height: calc(7 * 3.75dvh + 4.95dvh); min-height: 0; transition: height .46s cubic-bezier(.22,1,.36,1); }
+  .menu-right.has-expanded { height: 56dvh; }
+  .menu-walk-arena { display: none; }
+  .edition-row { flex-basis: 3.75dvh; }
+  .edition-row:last-child { flex-basis: 4.95dvh; }
+  .menu-right.has-expanded .edition-row.is-prev-of-expanded { flex-basis: 5.1dvh; }
+}
