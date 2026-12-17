@@ -15,9 +15,9 @@ function update(){
  const candidates=byMinute.get(time)||[];
  const p=candidates.length?candidates[Math.floor(Math.random()*candidates.length)]:null;
  $('view').className=p?'filled':'empty';$('photo').hidden=!p;
- $('message').textContent=p?'FOTO DIE ROND DEZE TIJD GETROKKEN WERD':'ER WERD NOG GEEN FOTO GETROKKEN DEZE TIJD';
+ $('message').textContent=p?'PHOTO TAKEN AROUND THIS TIME':'NO PHOTO HAS BEEN TAKEN AT THIS TIME YET';
  $('error').hidden=true;
- if(p){$('location').textContent='LOCATIE: '+p.location.toUpperCase();$('image').alt='Foto uit het wandelarchief — '+p.location;$('image').src=imageURL(p.path);}
+ if(p){$('location').textContent='LOCATION: '+p.location.toUpperCase();$('image').alt='Photo from the walking archive — '+p.location;$('image').src=imageURL(p.path);}
  else{$('image').removeAttribute('src');$('location').textContent='';}
 }
 $('image').addEventListener('error',()=>{if(!$('photo').hidden)$('error').hidden=false;});
