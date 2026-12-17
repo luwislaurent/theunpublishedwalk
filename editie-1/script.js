@@ -54,6 +54,14 @@ class FootstepWalker {
       this.mouse.x = e.clientX;
       this.mouse.y = e.clientY;
     });
+
+    // Touch input on narrow screens only; desktop mouse behavior is unchanged.
+    window.addEventListener('pointerdown', (e) => {
+      if (window.innerWidth > 768 || e.target.closest('a, button')) return;
+      soundEngine.unlock();
+      this.mouse.x = e.clientX;
+      this.mouse.y = e.clientY;
+    });
   }
 
   overlapsStanding(candX, candY, standX, standY) {
