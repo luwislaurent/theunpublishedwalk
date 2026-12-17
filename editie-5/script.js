@@ -5,7 +5,7 @@ function geometry(points){let g=geometryCache.get(points);if(!g){const lengths=p
 function part(points,f){const {lengths,total}=geometry(points);let rem=total*f,out=[points[0]];for(let i=0;i<lengths.length;i++){if(rem>=lengths[i]){rem-=lengths[i];out.push(points[i+1])}else{const k=rem/(lengths[i]||1),a=points[i],b=points[i+1];out.push([a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k]);break}}return{out,dist:total*f}}
 function decode(s){let i=0,lat=0,lon=0,out=[];function read(){let v=0,shift=0,b;do{if(i>=s.length)throw Error('Invalid route');b=s.charCodeAt(i++)-63;v|=(b&31)<<shift;shift+=5}while(b>=32);return v&1?~(v>>1):v>>1}while(i<s.length){lat+=read();lon+=read();out.push([lat/1e6,lon/1e6])}return out}
 async function request(url){const res=await fetch(url,{signal:AbortSignal.timeout(18000)});if(!res.ok)throw Error('HTTP '+res.status);return res.json()}
-async function geocode(q){const data=await request('https://photon.komoot.io/api/?limit=5&lang=en&q='+encodeURIComponent(q));const f=data.features[0];if(!f)throw Error('No result: '+q);const [x,y]=f.geometry.coordinates;if(x<2.9||x>3.85||y<50.95||y>51.4)throw Error('Outside Ghent: '+q);return[y,x]}
+async function geocode(q){const data=await request('https://photon.komoot.io/api/?limit=5&lang=en&q='+encodeURIComponent(q));const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');const street=norm(q.split(',')[0]);const city=norm(q.split(',')[1]);const f=data.features.find(v=>{const p=v.properties||{};return [p.name,p.street].some(n=>norm(n)===street)&&[p.city,p.district,p.county,p.locality].some(n=>norm(n)===city);});if(!f)throw Error('No matching street: '+q);const [x,y]=f.geometry.coordinates;if(x<2.9||x>3.85||y<50.95||y>51.4)throw Error('Outside Ghent: '+q);return[y,x]}
 async function calculate(points){const query={locations:points.map(p=>({lat:p[0],lon:p[1],type:'break'})),costing:'pedestrian',costing_options:{pedestrian:{walking_speed:5}},units:'kilometers'};const data=await request('https://valhalla1.openstreetmap.de/route?json='+encodeURIComponent(JSON.stringify(query)));const result=data.trip.legs.flatMap(l=>decode(l.shape));if(result.length<2)throw Error('Empty route');return result}
 const transitFallback={
  'gentstop-gentstation':[[51.05034,3.71773],[51.05071,3.71360],[51.05043,3.70996],[51.04797,3.70972],[51.04279,3.71108],[51.03857,3.71064],[51.03696,3.70944]],
@@ -26,13 +26,22 @@ async function refineRoute(key,spec){if(!approximate.has(key))return;const [a,b]
 Object.assign(P,fixedStops);Object.assign(routes,transitFallback);
 function routeKey(s){return routes[s.loc+'-'+s.to]?s.loc+'-'+s.to:s.to+'-'+s.loc;}
 async function loadRoutes(){
-try{const cached=JSON.parse(localStorage.getItem('ed5-monday-v2-routes')||'null');if(cached?.routes&&cached?.P){Object.assign(P,cached.P);Object.assign(routes,cached.routes)}}catch(e){}
+// Do not restore legacy walking routes or geocoded endpoints.
 Object.assign(P,fixedStops);Object.assign(routes,transitFallback);restoreTracks();restoreTrams();
 const tramJobs=Object.entries(TRACKS).filter(([,spec])=>spec.kind==='tram').map(([key,spec])=>refineRoute(key,spec));
-const keys=Object.keys(queries).filter(k=>!(k in fixedStops));await Promise.all(keys.map(async k=>{try{P[k]=await geocode(queries[k])}catch(e){routeErrors.push(k)}}));P.smoke=P.kot;P.middle=P.school;
+// Fixed public-area anchors for Ghent and work; never replace them with a search result.
+Object.assign(P,{kot:[51.0550,3.7192],school:[51.05175,3.71744],shop:[51.05414,3.7210],work:[51.28255,3.06378]});
+P.smoke=P.kot;P.middle=P.school;
+// Resolve the intended coastal streets only, rejecting unrelated search hits.
+const coastalStreets=['Jeanne Van de Puttelaan','Jozef Ponjaertstraat','Monseigneur Waffelaertlaan','Prinses Paolalaan','Koning Boudewijnlaan','Hugo Verriestlaan'];
+const coastalPoints=await Promise.all(coastalStreets.map(async street=>{try{return await geocode(street+', Blankenberge, Belgium')}catch(e){routeErrors.push(street);return null}}));
+if(coastalPoints.at(-1))P.coasthome=coastalPoints.at(-1);
 let waypoints=[];if(!routes['kot-school'])for(const street of via){try{waypoints.push(await geocode(street+', Gent, Belgium'))}catch(e){routeErrors.push(street)}}
 const jobs=new Map();for(const d of WEEK)for(const a of d){if(!a.to||a.mode||route(a))continue;const k=[a.loc,a.to].sort().join('-');if(!jobs.has(k))jobs.set(k,a)}
-for(const a of jobs.values()){try{const points=a.loc==='kot'&&a.to==='school'?[P.kot,...waypoints,P.school]:[P[a.loc],P[a.to]];routes[a.loc+'-'+a.to]=[P[a.loc],...await calculate(points),P[a.to]];render()}catch(e){routeErrors.push(a.loc+' → '+a.to)}}
+for(const a of jobs.values()){try{let points=a.loc==='kot'&&a.to==='school'?[P.kot,...waypoints,P.school]:[P[a.loc],P[a.to]];
+if(a.loc==='school'&&a.to==='shop')points=[P.school,[51.05386,3.72056],P.shop];
+if(a.loc==='coaststation'&&a.to==='coasthome')points=[P.coaststation,...coastalPoints.slice(0,-1).filter(Boolean),P.coasthome];
+if(a.loc==='coasthome'&&a.to==='coaststation')points=[P.coasthome,...coastalPoints.slice(0,-1).filter(Boolean).reverse(),P.coaststation];routes[a.loc+'-'+a.to]=[P[a.loc],...await calculate(points),P[a.to]];render()}catch(e){routeErrors.push(a.loc+' → '+a.to)}}
 $('routeStatus').textContent='';$('routeStatus').style.display='none';
 await Promise.all([...tramJobs,refineRoute('gentstation-coaststation',TRACKS['gentstation-coaststation'])]);
 $('routeStatus').textContent='';$('routeStatus').style.display='none';if(routeErrors.length)$('routeStatus').title=routeErrors.join(', ');render()}
