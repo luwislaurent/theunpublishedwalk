@@ -781,7 +781,7 @@ const map=new maplibregl.Map({container:'map',style:{version:8,sources:{streets:
 map.touchZoomRotate.disableRotation();
 const world=document.createElement('div');world.className='photo-world';map.getContainer().append(world);
 const photos=[];let id=0;
-const root='https://raw.githubusercontent.com/luwislaurent/walkneverfinished/main/';
+const root='../';
 for(const track of TRACKS) for(let n=1;n<=track.count;n++){
  const path=`fotos/${track.folder}/${track.prefix}${n} groot.jpeg`, event=PHOTOS.find(e=>e.path===path); id++;
  const info=PHOTO_LOCATIONS[`${track.key}:${n}`];
