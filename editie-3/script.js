@@ -1152,6 +1152,7 @@ class EditionThreeController {
         clearTimeout(this.reconnectTimer);
         this.activePeerConn = conn;
         this.setConnectionStatus(true);
+        this.broadcastState({ type: 'PHONE_CONNECTED' });
       });
       conn.on('close', retry);
       conn.on('error', retry);
@@ -1204,6 +1205,11 @@ class EditionThreeController {
     }
     if (!this.isConnected) {
       this.setConnectionStatus(true);
+    }
+    // A real phone message confirms pairing even if the connection was
+    // established before the QR modal was opened.
+    if (this.role === 'desktop' && msg.senderRole === 'phone') {
+      this.qrModalBackdrop.classList.add('ed3-hidden');
     }
 
     if (msg.type === 'SELECT_TRACK') {
