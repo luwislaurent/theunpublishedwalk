@@ -1,7 +1,7 @@
 /* Existing perspective corridor: same bay pitch, wall bounds, photo order,
    original scroll/drag/keyboard and footstep parameters. Camera focus added. */
 const WALK_FRAMES=PHOTO_ARCHIVE.map((p,i)=>({...p,src:'../'+p.path.split('/').map(encodeURIComponent).join('/'),id:String(i+1).padStart(2,'0')}));
-const REMOTE='https://raw.githubusercontent.com/luwislaurent/walkneverfinished/main/';
+const REMOTE=new URL('../',location.href).href;
 class PerspectiveCorridor {
  constructor(){this.stageView=document.getElementById('stage3-canvas');this.canvas=document.getElementById('corridor-canvas');this.gl=this.canvas.getContext('webgl',{antialias:true,alpha:false});this.localNotice=document.getElementById('corridor-local-notice');this.meta=document.getElementById('corridor-meta');this.isDetailOpen=false;this.bayPitch=.92;this.outerMarginRatio=.032;this.walkPos=0;this.targetWalkPos=0;this.yaw=0;this.focusMix=0;this.transition=null;this.lastTickTime=performance.now();this.inputPxAccumulator=0;this.smoothedScrollPxPerSec=0;this.currentStepFreq=.85;this.stepPhase=0;this.isLeftStep=true;this.wasMoving=false;this.lastStepPlayedTime=0;this.isDragging=false;this.dragDistance=0;this.textures=[];this.photoRatios=[];if(this.gl){this.initGL();this.loadTextures()}this.resize();this.bindEvents();this.tick(performance.now())}
  mod(n,m){return((n%m)+m)%m}
