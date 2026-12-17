@@ -5,18 +5,7 @@ function geometry(points){let g=geometryCache.get(points);if(!g){const lengths=p
 function part(points,f){const {lengths,total}=geometry(points);let rem=total*f,out=[points[0]];for(let i=0;i<lengths.length;i++){if(rem>=lengths[i]){rem-=lengths[i];out.push(points[i+1])}else{const k=rem/(lengths[i]||1),a=points[i],b=points[i+1];out.push([a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k]);break}}return{out,dist:total*f}}
 function decode(s){let i=0,lat=0,lon=0,out=[];function read(){let v=0,shift=0,b;do{if(i>=s.length)throw Error('Invalid route');b=s.charCodeAt(i++)-63;v|=(b&31)<<shift;shift+=5}while(b>=32);return v&1?~(v>>1):v>>1}while(i<s.length){lat+=read();lon+=read();out.push([lat/1e6,lon/1e6])}return out}
 async function request(url){const res=await fetch(url,{signal:AbortSignal.timeout(18000)});if(!res.ok)throw Error('HTTP '+res.status);return res.json()}
-async function geocode(q){
- const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
- const [street,city]=q.split(',').map(s=>s.trim());
- const aliases=s=>norm(s).replace(/^jeanne/,'j').replace(/^jozef/,'j').replace(/vandeputte/,'vandeputte').replace(/^koningalberti/,'koningalbert');
- const same=s=>aliases(s)===aliases(street);
- const coastal=city==='Blankenberge';
- const valid=(lat,lon)=>Number.isFinite(lat)&&Number.isFinite(lon)&&(coastal?lat>51.29&&lat<51.33&&lon>3.11&&lon<3.16:lat>51.045&&lat<51.065&&lon>3.70&&lon<3.74);
- try{const data=await request('https://geo.api.vlaanderen.be/geolocation/v4/Location?q='+encodeURIComponent(street+', '+city));const r=data.LocationResult?.find(r=>same(r.Thoroughfarename)&&norm(r.Municipality)===norm(city)&&valid(r.Location?.Lat_WGS84,r.Location?.Lon_WGS84));if(r)return [r.Location.Lat_WGS84,r.Location.Lon_WGS84];}catch(e){}
- const data=await request('https://photon.komoot.io/api/?limit=15&q='+encodeURIComponent(q));
- const f=data.features.find(v=>{const p=v.properties||{},[lon,lat]=v.geometry.coordinates;return [p.name,p.street].some(same)&&valid(lat,lon);});
- if(!f)throw Error('No matching street: '+q);return [f.geometry.coordinates[1],f.geometry.coordinates[0]];
-}
+async function geocode(q){const data=await request('https://photon.komoot.io/api/?limit=5&lang=en&q='+encodeURIComponent(q));const f=data.features[0];if(!f)throw Error('No result: '+q);const [x,y]=f.geometry.coordinates;if(x<2.9||x>3.85||y<50.95||y>51.4)throw Error('Outside Ghent: '+q);return[y,x]}
 async function calculate(points){const query={locations:points.map(p=>({lat:p[0],lon:p[1],type:'break'})),costing:'pedestrian',costing_options:{pedestrian:{walking_speed:5}},units:'kilometers'};const data=await request('https://valhalla1.openstreetmap.de/route?json='+encodeURIComponent(JSON.stringify(query)));const result=data.trip.legs.flatMap(l=>decode(l.shape));if(result.length<2)throw Error('Empty route');return result}
 const transitFallback={
  'gentstop-gentstation':[[51.05034,3.71773],[51.05071,3.71360],[51.05043,3.70996],[51.04797,3.70972],[51.04279,3.71108],[51.03857,3.71064],[51.03696,3.70944]],
@@ -37,36 +26,13 @@ async function refineRoute(key,spec){if(!approximate.has(key))return;const [a,b]
 Object.assign(P,fixedStops);Object.assign(routes,transitFallback);
 function routeKey(s){return routes[s.loc+'-'+s.to]?s.loc+'-'+s.to:s.to+'-'+s.loc;}
 async function loadRoutes(){
-// Do not restore legacy walking routes or geocoded endpoints.
+try{const cached=JSON.parse(localStorage.getItem('ed5-monday-v2-routes')||'null');if(cached?.routes&&cached?.P){Object.assign(P,cached.P);Object.assign(routes,cached.routes)}}catch(e){}
 Object.assign(P,fixedStops);Object.assign(routes,transitFallback);restoreTracks();restoreTrams();
 const tramJobs=Object.entries(TRACKS).filter(([,spec])=>spec.kind==='tram').map(([key,spec])=>refineRoute(key,spec));
-// Fixed public-area anchors for Ghent and work; never replace them with a search result.
-Object.assign(P,{kot:[51.0550,3.7192],school:[51.05175,3.71744],shop:[51.05414,3.7210],work:[51.28255,3.06378]});
-P.smoke=P.kot;P.middle=P.school;
-// Resolve the intended coastal streets only, rejecting unrelated search hits.
-const coastalStreets=['Koning Albert-I-laan','Jeanne Van de Puttelaan','Jozef Ponjaertstraat','Monseigneur Waffelaertlaan','Prinses Paolalaan','Koning Boudewijnlaan','Hugo Verriestlaan'];
-const schoolStreets=['Drabstraat','Poel','Sint-Michielsstraat','Watergraafstraat','Ingelandgat','Alexianenplein'];
-const shopStreets=['Ingelandgat','Sint-Michielsstraat'];
-const returnStreets=['Hooiaard','Grasbrug','Drabstraat'];
-async function resolveStreets(streets,city){return Promise.all(streets.map(async street=>{try{return await geocode(street+', '+city+', Belgium')}catch(e){routeErrors.push(street);return null}}))}
-const [coastalPoints,waypoints,shopPoints,returnPoints]=await Promise.all([resolveStreets(coastalStreets,'Blankenberge'),resolveStreets(schoolStreets,'Gent'),resolveStreets(shopStreets,'Gent'),resolveStreets(returnStreets,'Gent')]);
-if(coastalPoints.at(-1))P.coasthome=coastalPoints.at(-1);
-else { P.coasthome=null; routeErrors.push('Hugo Verriestlaan location unavailable'); }
-
+const keys=Object.keys(queries).filter(k=>!(k in fixedStops));await Promise.all(keys.map(async k=>{try{P[k]=await geocode(queries[k])}catch(e){routeErrors.push(k)}}));P.smoke=P.kot;P.middle=P.school;
+let waypoints=[];if(!routes['kot-school'])for(const street of via){try{waypoints.push(await geocode(street+', Gent, Belgium'))}catch(e){routeErrors.push(street)}}
 const jobs=new Map();for(const d of WEEK)for(const a of d){if(!a.to||a.mode||route(a))continue;const k=[a.loc,a.to].sort().join('-');if(!jobs.has(k))jobs.set(k,a)}
-for(const a of jobs.values()){try{
- if(!P[a.loc]||!P[a.to])throw Error('Endpoint unavailable');
- let points=[P[a.loc],P[a.to]];
- const through=(list)=>{if(list.some(p=>!p))throw Error('Required street unavailable');return list};
- if(a.loc==='kot'&&a.to==='school')points=[P.kot,...through(waypoints),P.school];
- if(a.loc==='school'&&a.to==='kot')points=[P.school,...through(waypoints).slice().reverse(),P.kot];
- if(a.loc==='school'&&a.to==='shop')points=[P.school,...through(shopPoints),[51.05386,3.72056],P.shop];
- if(a.loc==='shop'&&a.to==='kot')points=[P.shop,...through(returnPoints),P.kot];
- if(a.loc==='coaststation'&&a.to==='coasthome')points=[P.coaststation,...through(coastalPoints.slice(0,-1)),P.coasthome];
- if(a.loc==='coasthome'&&a.to==='coaststation')points=[P.coasthome,...through(coastalPoints.slice(0,-1)).reverse(),P.coaststation];
- routes[a.loc+'-'+a.to]=[P[a.loc],...await calculate(points),P[a.to]];render()
- }catch(e){routeErrors.push(a.loc+' → '+a.to+': '+e.message)}}
-
+for(const a of jobs.values()){try{const points=a.loc==='kot'&&a.to==='school'?[P.kot,...waypoints,P.school]:[P[a.loc],P[a.to]];routes[a.loc+'-'+a.to]=[P[a.loc],...await calculate(points),P[a.to]];render()}catch(e){routeErrors.push(a.loc+' → '+a.to)}}
 $('routeStatus').textContent='';$('routeStatus').style.display='none';
 await Promise.all([...tramJobs,refineRoute('gentstation-coaststation',TRACKS['gentstation-coaststation'])]);
 $('routeStatus').textContent='';$('routeStatus').style.display='none';if(routeErrors.length)$('routeStatus').title=routeErrors.join(', ');render()}
@@ -76,7 +42,7 @@ function route(s){const direct=routes[s.loc+'-'+s.to];if(direct)return direct;co
 function state(){const i=activeDay.findLastIndex(s=>s.t<=t),s=activeDay[i],end=activeDay[i+1]?.t??1440;let pos=P[s.loc],passed=[],dist=0,missing=false,tripDist=0,tripElapsed=0,tripMissing=false;for(let j=0;j<=i;j++){const a=activeDay[j];if(!a.to)continue;const r=route(a);if(!r){missing=true;tripMissing=true;tripDist=0;tripElapsed=j===i?t-a.t:activeDay[j+1].t-a.t;continue}const p=part(r,j===i?(t-a.t)/(end-a.t):1);passed.push(p.out);dist+=p.dist;tripDist=p.dist;tripElapsed=(j===i?t-a.t:activeDay[j+1].t-a.t);tripMissing=false;if(j===i)pos=p.out.at(-1)}if(s.loc==='work'&&s.reason==='WORKING'&&!s.to)pos=workPosition(P.work,t-s.t);return{s,pos,passed,dist,missing,tripDist,tripElapsed,tripMissing,elapsed:t-s.t,photo:photoAt(dayIndex,t)}}
 function clickSound(){try{ac??=new (window.AudioContext||window.webkitAudioContext)();ac.resume();const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.setValueAtTime(900,ac.currentTime);o.frequency.exponentialRampToValueAtTime(140,ac.currentTime+.045);g.gain.setValueAtTime(.09,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.06);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.065)}catch(e){}}
 let lastMapPos=null,lastStats='',lastClock='';
-function render(){const q=state(),s=q.s,p=q.photo;const clock=fmt(t);if(clock!==lastClock){$('clock').textContent=clock;if(document.activeElement!==$('time'))$('time').value=clock;$('scrub').value=Math.floor(t);lastClock=clock;}$('moment').classList.toggle('photo-mode',!!p);$('photo').hidden=!p;if(p&&$('image').dataset.path!==p.path){$('image').dataset.path=p.path;$('photoerror').hidden=true;$('image').alt=p.label;$('image').src='../'+p.path.split('/').map(encodeURIComponent).join('/');}$('status').textContent=p?'I STOPPED:':s.to&&!s.mode?'KEPT WALKING:':'NOT WALKING:';$('reason').textContent=p?p.text:s.mode?'I WAS ON THE '+s.mode.toUpperCase():s.reason;const data=[['LOCATION',s.mode?names[s.loc]+' → '+names[s.to]:names[s.loc]],['COORDINATES',s.to&&!route(s)?'PENDING':(s.mode&&approximate.has(routeKey(s))?'≈ ':'')+(q.pos?q.pos.map(x=>x.toFixed(5)).join(', '):'PENDING')],['DISTANCE',q.tripMissing?'PENDING':(q.tripDist/1000).toFixed(2)+' KM'],['DURATION',Math.floor(q.tripElapsed+1e-7)+' MIN'],['SPEED',p?'0 KM/H':(s.mode?'EST. ':'')+movementSpeed(s)+' KM/H'],['REASON',p?'PHOTO STOP':s.purpose||s.reason]];const statsKey=JSON.stringify(data);if(statsKey!==lastStats){$('stats').replaceChildren(...data.map(([k,v])=>{const e=document.createElement('div');e.textContent=k+': '+v;return e}));lastStats=statsKey;}if(map&&q.pos){marker.setOpacity(1);marker.setLatLng(q.pos);trail.setLatLngs(q.passed);if(locked&&(!lastMapPos||metres(lastMapPos,q.pos)>.25)){const zoom=map.getZoom();const offset=map.project(q.pos,zoom).subtract(map.project(map.getCenter(),zoom));if(Math.abs(offset.x)>map.getSize().x*.7||Math.abs(offset.y)>map.getSize().y*.7){map.setView(q.pos,zoom,{animate:false});}else if(Math.abs(offset.x)>=1||Math.abs(offset.y)>=1){map.panBy(offset,{animate:false});}lastMapPos=[...q.pos]}}else if(map){marker.setOpacity(0);trail.setLatLngs(q.passed)}if(p&&!previousPhoto){freeze=performance.now()+1000;clickSound()}previousPhoto=p}
+function render(){const q=state(),s=q.s,p=q.photo;const clock=fmt(t);if(clock!==lastClock){$('clock').textContent=clock;if(document.activeElement!==$('time'))$('time').value=clock;$('scrub').value=Math.floor(t);lastClock=clock;}$('moment').classList.toggle('photo-mode',!!p);$('photo').hidden=!p;if(p&&$('image').dataset.path!==p.path){$('image').dataset.path=p.path;$('photoerror').hidden=true;$('image').alt=p.label;$('image').src='../'+p.path.split('/').map(encodeURIComponent).join('/');}$('status').textContent=p?'I STOPPED:':s.to&&!s.mode?'KEPT WALKING:':'NOT WALKING:';$('reason').textContent=p?p.text:s.mode?'I WAS ON THE '+s.mode.toUpperCase():s.reason;const data=[['LOCATION',s.mode?names[s.loc]+' → '+names[s.to]:names[s.loc]],['COORDINATES',s.to&&!route(s)?'PENDING':(s.mode&&approximate.has(routeKey(s))?'≈ ':'')+q.pos.map(x=>x.toFixed(5)).join(', ')],['DISTANCE',q.tripMissing?'PENDING':(q.tripDist/1000).toFixed(2)+' KM'],['DURATION',Math.floor(q.tripElapsed+1e-7)+' MIN'],['SPEED',p?'0 KM/H':(s.mode?'EST. ':'')+movementSpeed(s)+' KM/H'],['REASON',p?'PHOTO STOP':s.purpose||s.reason]];const statsKey=JSON.stringify(data);if(statsKey!==lastStats){$('stats').replaceChildren(...data.map(([k,v])=>{const e=document.createElement('div');e.textContent=k+': '+v;return e}));lastStats=statsKey;}if(map){marker.setLatLng(q.pos);trail.setLatLngs(q.passed);if(locked&&(!lastMapPos||metres(lastMapPos,q.pos)>.25)){const zoom=map.getZoom();const offset=map.project(q.pos,zoom).subtract(map.project(map.getCenter(),zoom));if(Math.abs(offset.x)>map.getSize().x*.7||Math.abs(offset.y)>map.getSize().y*.7){map.setView(q.pos,zoom,{animate:false});}else if(Math.abs(offset.x)>=1||Math.abs(offset.y)>=1){map.panBy(offset,{animate:false});}lastMapPos=[...q.pos]}}if(p&&!previousPhoto){freeze=performance.now()+1000;clickSound()}previousPhoto=p}
 function setTime(v,catchPhoto=true){v=Math.max(0,Math.min(1439.9999,v));if(catchPhoto){if(performance.now()<freeze)return;const hit=crossedPhoto(dayIndex,t,v);if(hit)v=hit.t}t=v;render()}
 function mode(v){locked=v;lastMapPos=null;$('lock').setAttribute('aria-pressed',v);$('free').setAttribute('aria-pressed',!v);if(map){for(const k of ['dragging','scrollWheelZoom','touchZoom','doubleClickZoom'])map[k][v?'disable':'enable']()}render()}
 $('image').onerror=()=>{$('photoerror').hidden=false};if(window.L){map=L.map('map',{zoomControl:false,scrollWheelZoom:false,dragging:false}).setView(P.kot,17);$('map').querySelector('.fallback')?.remove();L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',maxZoom:19,updateWhenIdle:false,updateInterval:100,keepBuffer:4}).addTo(map);L.control.zoom({position:'topright'}).addTo(map);trail=L.polyline([],{color:'#ffdc00',weight:5,opacity:1}).addTo(map);marker=L.marker(P.kot,{icon:L.divIcon({className:'pin',iconSize:[16,16]})}).addTo(map)}else{$('routeStatus').style.display='block';$('routeStatus').textContent='MAP LIBRARY UNAVAILABLE — INTERNET REQUIRED'}
