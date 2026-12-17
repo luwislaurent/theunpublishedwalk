@@ -22,7 +22,7 @@
     <main class="ed3-desktop" id="ed3DesktopView">
       <div class="ed3-top-right-cluster">
         <div class="ed3-mini-player" id="ed3MiniPlayer">
-          <button class="ed3-mp-play-btn" id="ed3MpPlayBtn" aria-label="Speel of pauzeer">
+          <button class="ed3-mp-play-btn" id="ed3MpPlayBtn" aria-label="Play or pause">
             <svg id="ed3MpPlayIcon" viewBox="0 0 24 24"><polygon points="6,4 20,12 6,20"></polygon></svg>
           </button>
 
@@ -30,7 +30,7 @@
             <img id="ed3MpCoverImg" src="" alt="Album cover" />
           </div>
 
-          <div class="ed3-mp-marquee-pill" title="Huidig nummer">
+          <div class="ed3-mp-marquee-pill" title="Current track">
             <div class="ed3-mp-marquee-track" id="ed3MpMarqueeTrack"></div>
           </div>
         </div>
@@ -38,7 +38,7 @@
         <div class="ed3-desktop-controls-bar">
           <button class="ed3-pill-btn" id="ed3OpenQrBtn">
             <span class="ed3-status-dot" id="ed3ConnDotDesktop"></span>
-            QR / KOPPEL GSM
+            QR / CONNECT PHONE
           </button>
           <button class="ed3-pill-btn" id="ed3SwitchToPhoneBtn">
             PHONE VIEW
@@ -46,7 +46,7 @@
         </div>
       </div>
 
-      <section class="ed3-carousel-stage" id="ed3CarouselStage" aria-label="Fotocarrousel van geselecteerd nummer">
+      <section class="ed3-carousel-stage" id="ed3CarouselStage" aria-label="Photo carousel for the selected track">
         <div class="ed3-carousel-track" id="ed3CarouselTrack"></div>
       </section>
     </main>
@@ -59,7 +59,7 @@
         <a class="walk-home" id="walkHomeBtn" href="../index.html?menu=open">
           <span class="swash-w">W</span>ALK HOME
         </a>
-        <button type="button" class="phone-top-desktop-btn" id="ed3SwitchToDesktopBtn" title="Terug naar computerscherm">
+        <button type="button" class="phone-top-desktop-btn" id="ed3SwitchToDesktopBtn" title="Return to desktop view">
           <span class="ed3-status-dot" id="ed3ConnDotPhone"></span>
           DESKTOP
         </button>
@@ -75,7 +75,7 @@
             type="text"
             class="search-input"
             id="searchInput"
-            placeholder="FIND SONG PLAYED WHILE WALKING"
+            placeholder="FIND A SONG I PLAYED WHILE WALKING"
             autocomplete="off"
           />
         </div>
@@ -83,7 +83,7 @@
       </div>
 
       <div class="map-block">
-        <div class="map-card" id="ghentMapCard" aria-label="Kaart van Gent">
+        <div class="map-card" id="ghentMapCard" aria-label="Map of Ghent">
           <svg viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg">
             <rect width="300" height="300" fill="#f7f7f7" />
             <g stroke="#b8b8b8" stroke-width="0.9" fill="none">
@@ -108,13 +108,13 @@
             <circle cx="149" cy="146" r="4.5" fill="#000000" />
           </svg>
         </div>
-        <div class="map-title">WALK IN GENT</div>
+        <div class="map-title">WALK IN GHENT</div>
       </div>
 
       <div class="meta-block">
         <div class="meta-texts">
           <div class="meta-main">WALKING SONG</div>
-          <div class="meta-sub">HOURS WALKED IN GENT: 48:22</div>
+          <div class="meta-sub">TIME SPENT WALKING IN GHENT: 48:22</div>
           <div class="meta-sub">LIKED SONGS</div>
         </div>
 
@@ -129,7 +129,7 @@
             </svg>
           </button>
 
-          <button type="button" class="big-play-btn" id="bigPlayBtn" aria-label="Speel of pauzeer">
+          <button type="button" class="big-play-btn" id="bigPlayBtn" aria-label="Play or pause">
             <svg id="bigPlayIcon" viewBox="0 0 24 24"><polygon points="6,4 20,12 6,20"></polygon></svg>
           </button>
         </div>
@@ -148,7 +148,7 @@
             </div>
           </div>
 
-          <button type="button" class="mini-play-btn" id="miniPlayBtn" aria-label="Speel of pauzeer">
+          <button type="button" class="mini-play-btn" id="miniPlayBtn" aria-label="Play or pause">
             <svg id="miniPlayIcon" viewBox="0 0 24 24"><polygon points="6,4 20,12 6,20"></polygon></svg>
           </button>
         </div>
@@ -168,14 +168,14 @@
       <!-- STAND 3: Uitgeklapt paneel (zonder apparaat-slider) -->
       <div class="expanded-player-sheet" id="expandedSheet">
         <div class="sheet-top-row">
-          <div class="sheet-cover-box" id="sheetCoverBox" title="Klik om te verkleinen">
+          <div class="sheet-cover-box" id="sheetCoverBox" title="Click to minimize">
             <img id="sheetCoverImg" src="" alt="Album cover" />
             <span id="sheetCoverText" style="display:none;">COVER 01</span>
           </div>
 
           <div class="sheet-right-col">
             <div class="sheet-header-actions">
-              <button type="button" class="sheet-collapse-btn" id="sheetCollapseBtn">KLEINER &darr;</button>
+              <button type="button" class="sheet-collapse-btn" id="sheetCollapseBtn">MINIMIZE &darr;</button>
             </div>
 
             <div class="sheet-title-block">
@@ -184,15 +184,15 @@
             </div>
 
             <div class="sheet-transport-row">
-              <button type="button" class="transport-btn prev-next" id="prevTrackBtn" aria-label="Vorig nummer">
+              <button type="button" class="transport-btn prev-next" id="prevTrackBtn" aria-label="Previous track">
                 <svg viewBox="0 0 24 24"><polygon points="19,5 9,12 19,19"></polygon><rect x="6" y="5" width="2.5" height="14"></rect></svg>
               </button>
 
-              <button type="button" class="transport-btn play-pause" id="sheetPlayBtn" aria-label="Speel of pauzeer">
+              <button type="button" class="transport-btn play-pause" id="sheetPlayBtn" aria-label="Play or pause">
                 <svg id="sheetPlayIcon" viewBox="0 0 24 24"><polygon points="6,4 20,12 6,20"></polygon></svg>
               </button>
 
-              <button type="button" class="transport-btn prev-next" id="nextTrackBtn" aria-label="Volgend nummer">
+              <button type="button" class="transport-btn prev-next" id="nextTrackBtn" aria-label="Next track">
                 <svg viewBox="0 0 24 24"><polygon points="5,5 15,12 5,19"></polygon><rect x="15.5" y="5" width="2.5" height="14"></rect></svg>
               </button>
             </div>
@@ -217,18 +217,18 @@
          ==================================================================== -->
     <div class="ed3-qr-modal-backdrop ed3-hidden" id="ed3QrModalBackdrop">
       <div class="ed3-qr-modal" role="dialog" aria-modal="true" aria-labelledby="ed3QrTitle">
-        <button class="ed3-qr-close" id="ed3CloseQrBtn" aria-label="Sluiten">&times;</button>
-        <div class="ed3-qr-title" id="ed3QrTitle">KOPPEL JE GSM (TWEE SCHERMEN)</div>
+        <button class="ed3-qr-close" id="ed3CloseQrBtn" aria-label="Close">&times;</button>
+        <div class="ed3-qr-title" id="ed3QrTitle">CONNECT YOUR PHONE (TWO SCREENS)</div>
         <p class="ed3-qr-subtitle">
-          Scan deze QR-code met de camera van je gsm om de <strong>Phone View</strong> te openen en deze carrousel live te bedienen. Audio speelt altijd op de computer.
+          Scan this QR code with your phone camera to open <strong>Phone View</strong> and control the carousel live. Audio always plays on the computer.
         </p>
 
         <div class="ed3-qr-box" id="ed3QrSvgContainer"></div>
 
-        <div class="ed3-qr-room-tag" id="ed3QrRoomLabel">SESSIE CODE: ----</div>
+        <div class="ed3-qr-room-tag" id="ed3QrRoomLabel">SESSION CODE: ----</div>
 
         <div class="ed3-qr-url-input-wrap">
-          <label class="ed3-qr-url-label" for="ed3QrUrlInput">KOPPEL-URL (PAS AAN INDIEN LOKAAL IP NODIG IS):</label>
+          <label class="ed3-qr-url-label" for="ed3QrUrlInput">CONNECTION URL (CHANGE IF A LOCAL IP IS NEEDED):</label>
           <input type="text" class="ed3-qr-url-input" id="ed3QrUrlInput" />
         </div>
 
