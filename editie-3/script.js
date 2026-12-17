@@ -1083,15 +1083,21 @@ class EditionThreeController {
       this.bc = new BroadcastChannel(`twtns_ed3_${this.roomId}`);
       this.bc.onmessage = (e) => this.handleIncomingMessage(e.data);
     }
+    this.startPeerConnection();
+  }
+
+  startPeerConnection() {
     this.loadPeerScript(() => {
       if (typeof window.Peer === 'undefined') return;
       const hostPeerId = `twtns-ed3-host-${this.roomId}`;
       if (this.role === 'desktop') {
-        this.peer = new window.Peer(hostPeerId);
-        this.peer.on('connection', (conn) => {
-          if (this.activePeerConn && this.activePeerConn !== conn) try { this.activePeerConn.close(); } catch (e) {}
-          this.activePeerConn = conn;
+        if (this.peer && !this.peer.destroyed) return;
+        const peer = this.peer = new window.Peer(hostPeerId, { debug: 1 });
+        peer.on('connection', (conn) => {
+          conn.on('data', (d) => this.handleIncomingMessage(d));
           const sendInit = () => {
+            if (this.activePeerConn && this.activePeerConn !== conn) this.activePeerConn.close();
+            this.activePeerConn = conn;
             this.setConnectionStatus(true);
             const track = this.playlist[this.currentTrackIndex];
             conn.send({
@@ -1102,49 +1108,85 @@ class EditionThreeController {
             });
           };
           if (conn.open) sendInit(); else conn.on('open', sendInit);
-          conn.on('data', (d) => this.handleIncomingMessage(d));
-          conn.on('close', () => { if (this.activePeerConn === conn) this.setConnectionStatus(false); });
+          const closed = () => { if (this.activePeerConn === conn) { this.activePeerConn = null; this.setConnectionStatus(false); } };
+          conn.on('close', closed);
+          conn.on('error', closed);
         });
-        this.peer.on('error', () => {});
-      } else {
+        peer.on('disconnected', () => { if (!peer.destroyed) try { peer.reconnect(); } catch(e) {} });
+        peer.on('error', (err) => {
+          console.warn('Edition 3 desktop connection:', err);
+          if (!this.isConnected) this.qrHint.textContent = 'Connection unavailable. Retrying…';
+          if (peer.destroyed || err.type === 'unavailable-id') {
+            if (!peer.destroyed) peer.destroy();
+            if (this.peer === peer) this.peer = null;
+            clearTimeout(this.reconnectTimer);
+            this.reconnectTimer = setTimeout(() => this.startPeerConnection(), 3000);
+          }
+        });
+      } else if (new URLSearchParams(location.search).has('room')) {
         this.connectPhonePeer(hostPeerId);
       }
     });
   }
 
   connectPhonePeer(hostPeerId) {
-    if (typeof window.Peer === 'undefined') return;
-    if (this.peer && !this.peer.destroyed) try { this.peer.destroy(); } catch (e) {}
-    this.peer = new window.Peer();
-    this.peer.on('open', () => {
-      const conn = this.peer.connect(hostPeerId, { reliable: true });
-      conn.on('open', () => { this.activePeerConn = conn; this.setConnectionStatus(true); });
+    if (typeof window.Peer === 'undefined' || this.role !== 'phone') return;
+    clearTimeout(this.reconnectTimer);
+    const previous = this.peer;
+    this.peer = null;
+    if (previous && !previous.destroyed) previous.destroy();
+    const peer = this.peer = new window.Peer({ debug: 1 });
+    const retry = () => {
+      if (this.peer !== peer || this.role !== 'phone') return;
+      this.activePeerConn = null;
+      this.setConnectionStatus(false);
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = setTimeout(() => this.connectPhonePeer(hostPeerId), 2500);
+    };
+    this.reconnectTimer = setTimeout(retry, 12000);
+    peer.on('open', () => {
+      const conn = peer.connect(hostPeerId, { reliable: true });
       conn.on('data', (d) => this.handleIncomingMessage(d));
-      conn.on('close', () => {
-        if (this.activePeerConn === conn) {
-          this.setConnectionStatus(false);
-          clearTimeout(this.reconnectTimer);
-          this.reconnectTimer = setTimeout(() => { if (this.role === 'phone' && !this.isConnected) this.connectPhonePeer(hostPeerId); }, 2500);
-        }
+      conn.on('open', () => {
+        if (this.peer !== peer) return;
+        clearTimeout(this.reconnectTimer);
+        this.activePeerConn = conn;
+        this.setConnectionStatus(true);
       });
+      conn.on('close', retry);
+      conn.on('error', retry);
     });
-    this.peer.on('error', () => {});
+    peer.on('error', (err) => { console.warn('Edition 3 phone connection:', err); retry(); });
+    peer.on('disconnected', () => { if (!peer.destroyed) try { peer.reconnect(); } catch(e) { retry(); } });
   }
 
   loadPeerScript(cb) {
     if (typeof window.Peer !== 'undefined') { cb(); return; }
-    const s = document.createElement('script');
-    s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
-    s.async = true;
-    s.onload = cb;
-    s.onerror = () => {};
-    document.head.appendChild(s);
+    if (this.peerScriptLoading) return;
+    this.peerScriptLoading = true;
+    const urls = ['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js','https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'];
+    const attempt = (i) => {
+      if (i >= urls.length) {
+        this.peerScriptLoading = false;
+        this.qrHint.textContent = 'Connection service unavailable. Retrying…';
+        clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = setTimeout(() => this.startPeerConnection(), 3500);
+        return;
+      }
+      const s = document.createElement('script');
+      s.src = urls[i]; s.async = true;
+      s.onload = () => { if (typeof window.Peer !== 'undefined') { this.peerScriptLoading = false; cb(); } else attempt(i+1); };
+      s.onerror = () => { s.remove(); attempt(i+1); };
+      document.head.appendChild(s);
+    };
+    attempt(0);
   }
 
   setConnectionStatus(connected) {
     this.isConnected = connected;
     this.connDotDesktop.classList.toggle('is-connected', connected);
     this.connDotPhone.classList.toggle('is-connected', connected);
+    if (connected && this.role === 'desktop') this.qrModalBackdrop.classList.add('ed3-hidden');
   }
 
   broadcastState(payload) {
@@ -1161,9 +1203,7 @@ class EditionThreeController {
       if (this.seenMsgIds.size > 100) this.seenMsgIds.delete(this.seenMsgIds.values().next().value);
     }
     if (!this.isConnected) {
-      this.isConnected = true;
-      this.connDotDesktop.classList.add('is-connected');
-      this.connDotPhone.classList.add('is-connected');
+      this.setConnectionStatus(true);
     }
 
     if (msg.type === 'SELECT_TRACK') {
