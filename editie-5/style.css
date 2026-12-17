@@ -20,3 +20,17 @@ main{height:calc(1038 * var(--v));grid-template-columns:690fr 1006fr;grid-templa
 .datearrows{display:grid}.datearrows button{line-height:.75}.datearrows button:hover{opacity:.6}
 
 .date-display{position:relative;display:inline-flex;min-width:0}.date-display select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.date-display:focus-within{outline:1px solid white;outline-offset:3px}.datearrows button:disabled{opacity:.25;cursor:default}
+
+/* FINALWALK mobile: single header row, proportional photo and note. */
+@media (max-width: 768px) {
+  header { grid-template-columns: 1.05fr .85fr .95fr 1.45fr 1fr; grid-template-rows: minmax(0,1fr); height: calc(75 * var(--v)); font-size: calc(35 * var(--type)); }
+  header > * { min-height: 0; border-bottom: 0; }
+  #choose { display: none; }
+  .date, .timepick { grid-column: auto; }
+  .timepick input { width: 75%; min-width: 0; }
+  .moment.photo-mode { flex-direction: column; justify-content: center; align-items: flex-start; gap: 8px; }
+  .moment.photo-mode #photo { width: 82%; height: auto; max-height: 72%; background: transparent; flex-shrink: 1; min-height: 0; }
+  .moment.photo-mode img { width: 100%; height: auto; max-height: 100%; object-fit: contain; object-position: left center; }
+  .moment.photo-mode .statement { flex: 0 0 auto; width: 82%; font-size: clamp(9px, 2.4vw, 14px); }
+  .moment.photo-mode #status { font-size: clamp(11px, 3vw, 18px); }
+}
