@@ -50,7 +50,7 @@ $('time').onchange=e=>{cancelScroll();if(e.target.value)setTime(minute(e.target.
 let budget=0,frame=0,last=0,velocity=0;
 function cancelScroll(){if(frame)cancelAnimationFrame(frame);frame=0;budget=0;last=0;velocity=0;}
 function changeDay(i,at=t){cancelScroll();setDay(i,at);render()}
-function setDay(i,at){dayIndex=Math.max(0,Math.min(6,i));activeDay=WEEK[dayIndex];t=Math.max(0,Math.min(1439.9999,at));previousPhoto=false;freeze=0;lastMapPos=null;lastClock='';const date=`${14+dayIndex}/12/26`;$('topdate').textContent='DATUM:'+date;$('datebig').textContent='DATUM:'+date;$('dayname').textContent=DAYS[dayIndex];$('dayselect').value=String(dayIndex);$('nextday').disabled=dayIndex===6;$('prevday').disabled=dayIndex===0;}
+function setDay(i,at){dayIndex=Math.max(0,Math.min(6,i));activeDay=WEEK[dayIndex];t=Math.max(0,Math.min(1439.9999,at));previousPhoto=false;freeze=0;lastMapPos=null;lastClock='';const date=`${14+dayIndex}/12/26`;$('topdate').textContent='DATE:'+date;$('datebig').textContent='DATE:'+date;$('dayname').textContent=DAYS[dayIndex];$('dayselect').value=String(dayIndex);$('nextday').disabled=dayIndex===6;$('prevday').disabled=dayIndex===0;}
 $('nextday').onclick=()=>changeDay(dayIndex+1,300);$('prevday').onclick=()=>changeDay(dayIndex-1,300);$('dayselect').onchange=e=>changeDay(+e.target.value,300);
 // Rate is measured in simulated minutes per unit of scroll effort.
 // Equal map-distance per scroll effort, even when authored walking times differ.
